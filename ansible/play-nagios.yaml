@@ -1,0 +1,20 @@
+- name: Deploy Nagios monitoring configuration
+  hosts: nagios
+  become: yes
+  tasks:
+    - name: Create Nagios configuration for NTP servers
+      template:
+        src: nagios.cfg.j2
+        dest: "/usr/local/nagios/etc/services/{{ hostvars[item].inventory_hostname }}.cfg"
+        owner: nagios
+        group: nagios
+        mode: '0644'
+        backup: yes
+      loop: "{{ groups['ntp'] }}"
+      notify: Restart nagios
+  handlers:
+    - name: Restart nagios
+      ansible.builtin.service:
+        name: nagios
+        state: restarted
+

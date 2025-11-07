@@ -1,0 +1,19 @@
+services:
+  nginx:
+    image: nginx:latest
+    container_name: nginx-container
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx_logs:/var/log/nginx
+    networks:
+      frontend:
+
+
+networks:
+  frontend:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: "172.20.8.0/24"
+

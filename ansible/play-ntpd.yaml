@@ -1,0 +1,83 @@
+---
+- name: Configure logrotate cron job for all machines
+  hosts: ntp
+  become: yes
+  vars:
+    existing_timesync_packages:
+      - systemd-timesyncd
+      - chrony
+    packages:
+      - ntp
+  tasks:
+    - name: Stop existing timesync packages
+      service:
+        name: "{{ existing_timesync_packages }}"
+        state: stopped
+        enabled: no
+      ignore_errors: yes
+
+
+    - name: Remove existing timesync packages for debian based system
+      apt:
+        name: "{{ existing_timesync_packages }}"
+        state: absent
+        purge: yes
+      ignore_errors: yes
+      when: ansible_facts['os_family'] == "Debian"
+
+
+    - name: Remove existing timesync packages for RHEL based system
+      dnf:
+        name: "{{ existing_timesync_packages }}"
+        state: absent
+      ignore_errors: yes
+      when: ansible_facts['os_family'] == "RedHat"
+
+
+    - name: Ensure that needed packages are installed with Debian based system
+      apt:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_facts['os_family'] == "Debian"
+
+
+    - name: Ensure that needed packages are installed with RHEL based system
+      dnf:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_facts['os_family'] == "RedHat"
+
+
+    - name: Ensure that ntpd is enabled and started in Debian based system
+      service:
+        name: "{{ packages }}"
+        state: started
+        enabled: yes
+
+
+    - name: Deploy custom ntpd configuration
+      copy:
+        dest: /etc/ntpd.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: yes
+        content: |
+          tinker panic O
+          restrict default kod nomodify notrap nopeer noquery
+          restrict -6 default kod nomodify notrap nopeer noquery
+          restrict 127.0.0.1
+          restrict -6::1
+          server 192.168.0.252 minpoll 4 maxpoll 8
+          server 192.168.0.251 minpoll 4 maxpoll 8
+          server 192.168.0.0 #local clock
+          fudge 192.168.0.0 stratum 10
+          driftfile/var/lib/ntp/drift
+          keys /etc/ntp/keys
+
+
+    - name: Restart ntpd
+      service:
+        name: {{ packages }}
+        state: restarted
+
